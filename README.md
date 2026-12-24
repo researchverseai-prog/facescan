@@ -5,6 +5,8 @@ video, and produces a PDF report. Blood pressure and SpO2 are typed in from a re
 
 **Wellness prototype. Not a medical device, and not clinically validated.**
 
+The native Android and iOS app is in [`app/`](app/README.md). This folder holds the web version.
+
 ## Run
 
 - Phone: serve this folder over **https** (for example GitHub Pages). Phone browsers block the camera on plain http.
@@ -27,7 +29,7 @@ A value is shown only when the signal supports it:
 
 ## Known limits
 
-- Tested on synthetic signals and a simulated camera only, not against reference devices.
+- Tested on synthetic signals and a simulated camera, not against reference devices.
 - HRV (SDNN) reads about 15-20 % low on synthetic signals. A 60-second scan is short for HRV.
 - Stress cut-offs are placeholders, not clinically validated.
 
