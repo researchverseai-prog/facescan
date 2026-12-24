@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<!-- Only the files the app needs may load, and nothing may be posted elsewhere. This also blocks
+     MediaPipe's built-in usage logging to odml.pa.googleapis.com. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' https://cdn.jsdelivr.net 'wasm-unsafe-eval'; connect-src 'self' https://cdn.jsdelivr.net/npm/@mediapipe/ https://storage.googleapis.com/mediapipe-models/; style-src 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:; form-action 'none'; base-uri 'none'">
+<title>Face scan prototype</title>
+<style>
+  :root { --bg:#f5f8f7; --card:#fff; --ink:#17302f; --soft:#56706e; --line:#d5e0de; --brand:#0f5c5c; --err:#a52a1a; color-scheme: light dark; }
+  @media (prefers-color-scheme: dark) { :root { --bg:#0e1a1a; --card:#172827; --ink:#e5f0ee; --soft:#9db5b2; --line:#2c4341; --brand:#5cc2ba; --err:#ff9d8c; } }
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  body { margin:0; background:var(--bg); color:var(--ink); font:16px/1.5 system-ui, sans-serif; }
+  main { max-width:480px; margin:0 auto; padding:24px 16px 40px; }
+  h1 { font-size:1.6rem; line-height:1.2; margin:0 0 12px; }
+  h2 { font-size:1.1rem; margin:28px 0 8px; }
+  label { display:block; margin:14px 0; }
+  input[type=text], input[type=number] { width:100%; padding:11px; margin-top:4px; font:inherit; color:inherit; background:var(--card); border:1px solid var(--line); border-radius:8px; }
+  input:invalid { border-color:var(--err); }
+  .check { display:flex; gap:10px; align-items:flex-start; }
+  .check input { width:22px; height:22px; flex:none; margin:2px 0; }
+  .three { display:grid; grid-template-columns:repeat(3,1fr); gap:10px; }
+  .three label { margin:0; font-size:.9rem; }
+  button { width:100%; min-height:48px; margin-top:12px; font:600 1rem system-ui, sans-serif; border-radius:10px; border:1px solid var(--brand); background:var(--brand); color:var(--bg); }
+  button.alt { background:none; color:var(--brand); }
+  button:disabled { opacity:.45; }
+  :focus-visible { outline:3px solid var(--brand); outline-offset:2px; }
+  #error { color:var(--err); font-weight:600; min-height:1.5em; }
+  .view { position:relative; border-radius:16px; overflow:hidden; background:#000; aspect-ratio:3/4; }
+  .view video { width:100%; height:100%; object-fit:cover; transform:scaleX(-1); display:block; }
+  .oval { position:absolute; inset:12% 18% 18%; border:3px solid #fff; border-radius:50%; box-shadow:0 0 0 100vmax rgb(0 0 0 / .4); }
+  #hint { font-size:1.15rem; font-weight:600; text-align:center; margin:14px 0 6px; min-height:1.5em; }
+  progress { width:100%; height:10px; accent-color:var(--brand); }
+  #left { text-align:center; color:var(--soft); margin:4px 0; font-variant-numeric:tabular-nums; }
+  #note { text-align:center; font-size:.9rem; margin:4px 0; min-height:1.5em; }
+  #rows { list-style:none; padding:0; margin:0; border-top:1px solid var(--line); }
+  #rows li { display:grid; grid-template-columns:1fr auto; gap:2px 12px; padding:14px 0; border-bottom:1px solid var(--line); }
+  .value { grid-column:1/-1; grid-row:2; font-size:1.25rem; font-weight:700; }
+  .note { grid-column:1/-1; color:var(--soft); font-size:.9rem; }
+  .source { grid-row:1; grid-column:2; color:var(--soft); font-size:.8rem; }
+  footer { margin-top:32px; color:var(--soft); font-size:.85rem; }
+</style>
+</head>
+<body>
+<main>
+  <section id="start">
+    <h1>Check your heart rate with a face scan</h1>
+    <p>Sit facing a window or lamp, rest the phone on something steady, and stay still for 60 seconds.</p>
+    <label>Name for the report (optional) <input type="text" id="name" maxlength="60" autocomplete="name"></label>
+    <label class="check"><input type="checkbox" id="consent"> <span>I agree to my camera being used to estimate my vitals. Video and results stay on this device.</span></label>
+    <button id="go" disabled>Start scan</button>
+    <p id="error" role="alert"></p>
+  </section>
+
+  <section id="scan" hidden>
+    <div class="view"><video id="video" playsinline muted></video><div class="oval"></div></div>
+    <p id="hint" role="status"></p>
+    <progress id="bar" value="0" aria-label="Scan progress"></progress>
+    <p id="left"></p>
+    <p id="note" role="status"></p>
+    <button id="cancel" class="alt">Cancel</button>
+  </section>
+
+  <section id="result" hidden>
+    <h1>Your results</h1>
+    <ul id="rows"></ul>
+    <h2>Add device readings (optional)</h2>
+    <div class="three">
+      <label>Systolic <input type="number" id="sys" min="60" max="260" inputmode="numeric"></label>
+      <label>Diastolic <input type="number" id="dia" min="30" max="160" inputmode="numeric"></label>
+      <label>SpO₂ % <input type="number" id="spo2" min="50" max="100" inputmode="numeric"></label>
+    </div>
+    <button id="pdf">Download PDF report</button>
+    <button id="again" class="alt">Scan again</button>
+  </section>
+
+  <footer id="disclaimer"></footer>
+</main>
+<script defer src="https://cdn.jsdelivr.net/npm/jspdf@4.2.1/dist/jspdf.umd.min.js" integrity="sha384-qovJwSBbRDPP5cEjCp8S0UP66wrvnjaa60XMOGzTNanrThcrGfXfnZkvgY8N1KT3" crossorigin="anonymous"></script>
+<script type="module" src="js/app.js"></script>
+</body>
+</html>
